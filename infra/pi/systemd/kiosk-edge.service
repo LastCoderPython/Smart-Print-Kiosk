@@ -1,0 +1,27 @@
+[Unit]
+Description=Smart Print Kiosk - Edge Core (Go)
+After=network.target network-online.target cups.service mosquitto.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=root
+# The executable compiled from edge-go
+ExecStart=/opt/kiosk/bin/kiosk-edge
+WorkingDirectory=/opt/kiosk
+Restart=always
+RestartSec=3
+
+# Resource Limits to prevent system OOM
+MemoryHigh=250M
+MemoryMax=300M
+
+# Security
+NoNewPrivileges=yes
+
+# Env Vars
+Environment="KIOSK_ID=K001"
+Environment="CLOUD_MQTT_URL=tcp://cloud.example.com:1883"
+
+[Install]
+WantedBy=multi-user.target

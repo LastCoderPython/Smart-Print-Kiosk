@@ -1,0 +1,1 @@
+{"v":1,"id":"vec-payment-1","seq":42,"ts":"2026-11-22T00:00:00Z","exp":"2026-11-22T00:05:00Z","kiosk":"K001","type":"payment.confirmed","body":{"amount_paise":1000,"job_ref":"J-20261122-K001-001","payment_ref":"pay_vec_1","provider":"razorpay"},"sig":"RdCTaiSwWTn4Mo6qGasYXKqMLkICNK1dmkK7qglzOGPiP0VriPidWNlyu/NYkbDk3JNAS2EstJLk16vvfjz+CA=="}

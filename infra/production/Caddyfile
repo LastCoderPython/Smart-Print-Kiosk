@@ -1,0 +1,27 @@
+# Caddy — automatic HTTPS for the public domain (CADDY_DOMAIN env).
+# Razorpay webhooks, kiosk intent requests, and admin calls all land here.
+{$CADDY_DOMAIN} {
+	encode gzip
+
+	# Webhooks from the payment provider (also serves /health for probes)
+	handle /webhooks/* {
+		reverse_proxy cloud:8000
+	}
+
+	# Kiosk → cloud payment intents (X-Kiosk-Key authenticated in-app)
+	handle /payments/* {
+		reverse_proxy cloud:8000
+	}
+
+	# Admin (X-Admin-Key authenticated in-app)
+	handle /admin/* {
+		reverse_proxy cloud:8000
+	}
+
+	handle /health {
+		reverse_proxy cloud:8000
+	}
+
+	# Everything else: refuse
+	respond "Not Found" 404
+}

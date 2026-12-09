@@ -1,0 +1,51 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "MQTTEnvelope",
+  "description": "Signed message envelope used for all MQTT and HTTP messages between the kiosk and cloud.",
+  "type": "object",
+  "required": ["v", "id", "seq", "ts", "exp", "kiosk", "type", "body", "sig"],
+  "additionalProperties": false,
+  "properties": {
+    "v": {
+      "type": "integer",
+      "description": "Schema version. Currently 1.",
+      "const": 1
+    },
+    "id": {
+      "type": "string",
+      "description": "UUIDv7 event ID. Globally unique."
+    },
+    "seq": {
+      "type": "integer",
+      "description": "Monotonically increasing per-kiosk sequence number. Used for replay detection.",
+      "minimum": 1
+    },
+    "ts": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Message creation timestamp in RFC3339 UTC."
+    },
+    "exp": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Message expiry in RFC3339 UTC. Receivers MUST reject messages where now > exp."
+    },
+    "kiosk": {
+      "type": "string",
+      "description": "Kiosk identifier (e.g. K001).",
+      "pattern": "^K[0-9]{3,}$"
+    },
+    "type": {
+      "type": "string",
+      "description": "Message type (e.g. payment.confirmed, config.update, broadcast.kill)."
+    },
+    "body": {
+      "type": "object",
+      "description": "Message payload. Schema depends on 'type'."
+    },
+    "sig": {
+      "type": "string",
+      "description": "Base64-encoded Ed25519 signature over canonical JSON of all fields except 'sig'."
+    }
+  }
+}

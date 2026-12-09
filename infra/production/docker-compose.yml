@@ -1,0 +1,89 @@
+# Production stack — runs on the VPS (Oracle A1 free tier, ARM64).
+# See README.md in this directory for the full runbook.
+#
+# Differences from the dev compose (../docker-compose.yml):
+#   - no fake-provider (payments arrive at the real webhook URL via Caddy)
+#   - Mosquitto: TLS on 8883 with MUTUAL TLS (client certs; identity = cert CN)
+#   - Caddy in front: automatic HTTPS on the public domain
+#   - Postgres not exposed to the host; only the internal network
+#   - cloud-server runs with ENV=production → every dev fallback guard fires
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: kiosk
+      POSTGRES_USER: kiosk
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U kiosk"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  mosquitto:
+    image: eclipse-mosquitto:2
+    restart: unless-stopped
+    volumes:
+      - ./mosquitto/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
+      - ./mosquitto/acl.conf:/mosquitto/config/acl.conf:ro
+      - ./pki/certs:/mosquitto/certs:ro
+    ports:
+      - "8883:8883"   # MQTT over mutual TLS
+    healthcheck:
+      # mTLS probe: publish with the cloud-backend client cert.
+      # Identity comes from the certificate CN (use_identity_as_username).
+      test: ["CMD", "mosquitto_pub", "-h", "localhost", "-p", "8883",
+             "--cafile", "/mosquitto/certs/ca.crt",
+             "--cert", "/mosquitto/certs/cloud-backend.crt",
+             "--key", "/mosquitto/certs/cloud-backend.key",
+             "-t", "healthcheck", "-m", "ok"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+
+  cloud:
+    build:
+      context: ../../cloud-go
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      DATABASE_URL: postgres://kiosk:${POSTGRES_PASSWORD}@postgres:5432/kiosk?sslmode=disable
+      MQTT_URL: ssl://mosquitto:8883
+      ENV: production
+      PORT: "8000"
+      # mTLS for the broker (mounted read-only below)
+      MQTT_CA_CERT: /certs/ca.crt
+      MQTT_CLIENT_CERT: /certs/cloud-backend.crt
+      MQTT_CLIENT_KEY: /certs/cloud-backend.key
+    volumes:
+      - ./pki/certs:/certs:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+      mosquitto:
+        condition: service_healthy
+
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      CADDY_DOMAIN: ${CADDY_DOMAIN}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - cloud
+
+volumes:
+  pgdata:
+  caddy_data:
+  caddy_config:

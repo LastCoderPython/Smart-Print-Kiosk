@@ -1,0 +1,29 @@
+[Unit]
+Description=Smart Print Kiosk - Chromium UI
+After=systemd-user-sessions.service network.target sound.target kiosk-edge.service
+
+[Service]
+User=pi
+Group=pi
+Environment="DISPLAY=:0"
+Environment="XAUTHORITY=/home/pi/.Xauthority"
+
+# Start X server if not running, then launch Chromium in kiosk mode
+ExecStartPre=/usr/bin/xset s off
+ExecStartPre=/usr/bin/xset -dpms
+ExecStartPre=/usr/bin/xset s noblank
+
+# Launch chromium directly to our locally hosted Vite build (or Nginx in prod)
+ExecStart=/usr/bin/chromium-browser \
+    --noerrdialogs \
+    --disable-infobars \
+    --kiosk \
+    --incognito \
+    --check-for-update-interval=31536000 \
+    http://localhost:5173
+
+Restart=always
+RestartSec=10
+
+[Install]
+WantedBy=graphical.target

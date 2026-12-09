@@ -1,0 +1,53 @@
+# Environment
+.env
+.env.local
+.env.production
+
+# Go
+edge-go/bin/
+edge-go/*.out
+edge-go/coverage.out
+
+# Python
+cloud-python/__pycache__/
+cloud-python/.venv/
+cloud-python/*.egg-info/
+cloud-python/.pytest_cache/
+cloud-python/.ruff_cache/
+cloud-python/dist/
+**/__pycache__/
+**/*.pyc
+
+# Node / React
+node_modules/
+ui-react/kiosk-ui/dist/
+ui-react/phone-ui/dist/
+ui-react/.vite/
+
+# Docker volumes
+infra/postgres_data/
+
+# Certificates & Keys (never commit real keys)
+*.pem
+*.key
+*.crt
+*.p12
+certs/
+
+# Production deployment secrets & PKI (generated on the VPS)
+infra/production/.env
+infra/production/pki/certs/
+infra/production/backups/
+
+# Kiosk temp files
+kiosk-tmp/
+
+# Local build artifacts
+.bin/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+.DS_Store

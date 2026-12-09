@@ -1,0 +1,73 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: kiosk-postgres
+    environment:
+      POSTGRES_DB: kiosk
+      POSTGRES_USER: kiosk
+      POSTGRES_PASSWORD: kiosk
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      # Schema is applied by the cloud server on boot (cloud-go/internal/db/schema.sql).
+      # No init SQL mount needed.
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U kiosk"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  mosquitto:
+    image: eclipse-mosquitto:2
+    container_name: kiosk-mosquitto
+    # Docker Desktop bind mounts present files as root:root 0600; mosquitto
+    # drops to the unprivileged 'mosquitto' user and cannot read them.
+    # chmod as root at start, then exec the broker.
+    entrypoint: ["/bin/sh", "-c", "chmod 644 /mosquitto/config/passwd /mosquitto/config/acl.conf && exec /usr/sbin/mosquitto -c /mosquitto/config/mosquitto.conf"]
+    volumes:
+      - ./mosquitto/mosquitto.conf:/mosquitto/config/mosquitto.conf
+      - ./mosquitto/acl.conf:/mosquitto/config/acl.conf
+      - ./mosquitto/passwd:/mosquitto/config/passwd
+      # Generate passwd first — on Windows hosts (no bash/WSL) run from infra/:
+      #   docker run --rm -v "${PWD}\mosquitto:/w" eclipse-mosquitto:2 sh -c "mosquitto_passwd -b -c /w/passwd cloud-backend cloud-secret-pass && mosquitto_passwd -b /w/passwd K001 kiosk-secret-pass && mosquitto_passwd -b /w/passwd K002 kiosk-secret-pass"
+    ports:
+      - "1883:1883"   # MQTT (dev, plaintext)
+      - "9001:9001"   # MQTT over WebSocket (for browser debugging)
+    healthcheck:
+      # allow_anonymous false means the probe must authenticate
+      test: ["CMD", "mosquitto_pub", "-h", "localhost", "-u", "cloud-backend", "-P", "cloud-secret-pass", "-t", "healthcheck", "-m", "ok"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+
+  cloud-backend:
+    build:
+      context: ../cloud-go
+      dockerfile: Dockerfile
+    container_name: kiosk-cloud
+    ports:
+      - "8000:8000"
+    env_file:
+      - ../.env
+    environment:
+      - DATABASE_URL=postgres://kiosk:kiosk@postgres:5432/kiosk?sslmode=disable
+      - MQTT_URL=tcp://mosquitto:1883
+    depends_on:
+      postgres:
+        condition: service_healthy
+      mosquitto:
+        condition: service_healthy
+
+  fake-provider:
+    build:
+      context: ../cloud-go
+      dockerfile: Dockerfile.fake
+    container_name: kiosk-fake-provider
+    ports:
+      - "8002:8002"   # must match the port in cmd/fake-provider/main.go
+    environment:
+      - PORT=8002
+
+volumes:
+  postgres_data:

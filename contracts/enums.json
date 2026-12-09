@@ -1,0 +1,78 @@
+{
+  "JobState": [
+    "CREATED",
+    "UPLOADED",
+    "PRICED",
+    "AWAITING_PAYMENT",
+    "PAID",
+    "RELEASED",
+    "PRINTING",
+    "COMPLETED",
+    "EXPIRED",
+    "CANCELLED",
+    "FAILED",
+    "LATE_CREDIT"
+  ],
+  "IntentState": [
+    "CREATED",
+    "PENDING",
+    "CONFIRMED",
+    "CONSUMED",
+    "EXPIRED",
+    "FAILED",
+    "REFUNDED"
+  ],
+  "EvidenceSource": [
+    "CLOUD_PUSH",
+    "CLOUD_POLL",
+    "TOKEN",
+    "SMS_HINT"
+  ],
+  "TrustLevel": [
+    "CONFIRMED",
+    "LOCAL_VERIFIED",
+    "PROVISIONAL"
+  ],
+  "LedgerEventType": [
+    "JOB_CREATED",
+    "JOB_PRICED",
+    "INTENT_REQUESTED",
+    "INTENT_CREATED",
+    "EVIDENCE_RECEIVED",
+    "PAYMENT_ACCEPTED",
+    "JOB_RELEASED",
+    "PAGE_PRINTED",
+    "JOB_COMPLETED",
+    "JOB_FAILED",
+    "CREDIT_ISSUED",
+    "CREDIT_USED",
+    "TOKEN_REDEEMED",
+    "JOB_EXPIRED",
+    "LATE_CREDIT_STORED",
+    "ADMIN_APPROVED",
+    "CONFIG_APPLIED"
+  ],
+  "Provider": [
+    "fake",
+    "razorpay",
+    "cashfree"
+  ],
+  "ErrorCode": [
+    "PAY_SIG_INVALID",
+    "PAY_DUPLICATE",
+    "PAY_AMOUNT_MISMATCH",
+    "PRINT_JAM",
+    "PRINT_PAPER_OUT",
+    "PRINT_TONER_LOW",
+    "PRINT_OFFLINE",
+    "LINK_DOWN",
+    "DOC_UNSUPPORTED",
+    "DOC_TOO_LARGE",
+    "DOC_CONVERT_TIMEOUT",
+    "DOC_ENCRYPTED",
+    "DOC_MALFORMED",
+    "MSG_EXPIRED",
+    "MSG_REPLAY",
+    "SIG_INVALID"
+  ]
+}

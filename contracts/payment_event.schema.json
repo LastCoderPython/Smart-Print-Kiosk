@@ -1,0 +1,60 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "NormalizedPaymentEvent",
+  "description": "Provider-agnostic payment event. Adapters (Razorpay, Cashfree, Fake) normalize to this schema. All amounts are integer paise.",
+  "type": "object",
+  "required": [
+    "provider",
+    "provider_event_id",
+    "provider_payment_id",
+    "amount_paise",
+    "status",
+    "provider_ref",
+    "occurred_at"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "provider": {
+      "type": "string",
+      "enum": ["fake", "razorpay", "cashfree"]
+    },
+    "provider_event_id": {
+      "type": "string",
+      "description": "Provider's unique ID for this webhook event. Used for idempotency."
+    },
+    "provider_payment_id": {
+      "type": "string",
+      "description": "Provider's unique ID for the payment transaction."
+    },
+    "utr": {
+      "type": ["string", "null"],
+      "description": "Bank UTR (Unique Transaction Reference). Null if not available."
+    },
+    "amount_paise": {
+      "type": "integer",
+      "description": "Payment amount in integer paise. NEVER float. ₹1 = 100.",
+      "minimum": 1
+    },
+    "status": {
+      "type": "string",
+      "enum": ["SUCCESS", "FAILED", "PENDING", "REFUNDED"]
+    },
+    "job_ref": {
+      "type": ["string", "null"],
+      "description": "Job ID extracted from provider metadata (e.g. Razorpay notes, Cashfree order_id). Null if not found."
+    },
+    "provider_ref": {
+      "type": "string",
+      "description": "Provider's reference for the payment instrument (QR code ID or Order ID)."
+    },
+    "occurred_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "When the payment event occurred (from provider, RFC3339)."
+    },
+    "raw_hash": {
+      "type": ["string", "null"],
+      "description": "SHA-256 hash of the raw webhook body. Stored for audit purposes."
+    }
+  }
+}
