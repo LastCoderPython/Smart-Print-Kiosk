@@ -22,3 +22,5 @@ Offline-first campus print kiosk. Go edge binary (Raspberry Pi) + Go cloud backe
 - Long-running host services (cloud/fake-provider) survive shell-session flapping better when started with `Start-Process` (detached) instead of background shell mode
 - E2E verification: use the `verify-kiosk` skill (PowerShell note: use `Invoke-RestMethod` for JSON POSTs — `curl.exe -d` mangles quotes)
 - State machine proofs: use the `formal-verify-kiosk` skill
+- Production deploy (Oracle A1 free tier): follow `infra/production/README.md` — mTLS Mosquitto + Caddy HTTPS + backups; never commit `infra/production/.env` or `pki/certs/`
+- CI: `.github/workflows/ci.yml` runs on every push (Go `-race` suites, tsc, compose validation, <200 KB phone-ui gate, multi-arch images to GHCR)

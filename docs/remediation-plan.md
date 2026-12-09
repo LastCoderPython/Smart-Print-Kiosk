@@ -124,6 +124,21 @@ This plan covers everything between the current state and a pilot-ready kiosk, i
 
 ---
 
+## Wave 3A — Cloud standing up ⏳ IN PROGRESS (Dec 09, 2026 — no hardware needed)
+
+**Goal:** the cloud runs on a real VPS (Oracle Always Free A1, ARM64) with TLS everywhere; the simulator edge on the dev machine verifies the full money path against it over the real internet.
+
+| # | Task | Status |
+|---|---|---|
+| 3A.1 | `git init` + first commit (user pushes to GitHub per D8) | ✅ commit `b80d8b6` (145 files, `.gitattributes` LF-normalized) — **push pending (user)** |
+| 3A.2 | CI: edge/cloud `-race` suites, `tsc` ×2, compose config validation, phone-ui <200 KB gate, multi-arch images → GHCR | ✅ `.github/workflows/ci.yml` authored — goes live on first push |
+| 3A.3 | Production stack: mTLS Mosquitto (identity = cert CN, per-kiosk certs), Caddy HTTPS, PKI generator, backups, hardening | ✅ `infra/production/` authored |
+| 3A.4 | mTLS in both MQTT clients (env-gated, prod guards) | ✅ edge + cloud |
+| 3A.5 | VPS purchase + DNS (user; DuckDNS is free) | ⏳ user |
+| 3A.6 | Deploy + remote verification (simulator edge → VPS cloud over TLS; webhooks over public HTTPS) | ⏳ blocked on 3A.5 |
+
+**Runbook:** `infra/production/README.md` (Oracle specifics: the double firewall, swap, capacity retry, security list).
+
 ## Wave 3 — Pi provisioning truth
 
 | # | Task | Detail |
