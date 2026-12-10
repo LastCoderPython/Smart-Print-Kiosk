@@ -12,6 +12,13 @@ services:
   postgres:
     image: postgres:16-alpine
     restart: unless-stopped
+    # E2.1.Micro has 1 GB RAM — keep Postgres small
+    command:
+      - postgres
+      - -c
+      - shared_buffers=64MB
+      - -c
+      - max_connections=20
     environment:
       POSTGRES_DB: kiosk
       POSTGRES_USER: kiosk
@@ -46,9 +53,11 @@ services:
       retries: 3
 
   cloud:
-    build:
-      context: ../../cloud-go
-      dockerfile: Dockerfile
+    # Prebuilt image from CI (GHCR) — a 1 GB E2.1.Micro must NOT compile Go
+    # on the VM (OOM risk). CI builds linux/amd64 + linux/arm64 on every push.
+    # After the first CI run: set the package to public at
+    # github.com/LastCoderPython?tab=packages (or docker login ghcr.io on the VM).
+    image: ${CLOUD_IMAGE:-ghcr.io/lastcoderpython/kiosk-cloud:latest}
     restart: unless-stopped
     env_file: .env
     environment:
