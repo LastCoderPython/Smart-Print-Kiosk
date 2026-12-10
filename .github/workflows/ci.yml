@@ -66,12 +66,17 @@ jobs:
   compose:
     name: Compose files valid
     runs-on: ubuntu-latest
+    env:
+      POSTGRES_PASSWORD: ci-placeholder
+      CADDY_DOMAIN: ci-placeholder.example.com
     steps:
       - uses: actions/checkout@v4
+      # The compose files reference env files that only exist in real
+      # deployments (.env at repo root for dev, infra/production/.env for
+      # prod). Create empties so config validation works on a fresh checkout.
+      - run: touch .env infra/production/.env
       - run: docker compose -f infra/docker-compose.yml config -q
       - run: docker compose -f infra/production/docker-compose.yml config -q
-        env:
-          CADDY_DOMAIN: ci-placeholder.example.com
 
   images:
     name: Build & push images (multi-arch)
