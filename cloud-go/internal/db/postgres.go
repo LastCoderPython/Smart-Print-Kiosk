@@ -107,6 +107,11 @@ type IntentRow struct {
 // GetOrCreateIntent returns the one live intent for a job (W2-9: a second
 // request returns the existing intent, never creates a second). Stale
 // CREATED intents past their expiry are lazily expired first.
+// Close releases the connection pool.
+func (db *PostgresDB) Close() error {
+	return db.pool.Close()
+}
+
 func (db *PostgresDB) GetOrCreateIntent(ctx context.Context, row IntentRow) (IntentRow, bool, error) {
 	tx, err := db.pool.BeginTx(ctx, nil)
 	if err != nil {
