@@ -40,9 +40,14 @@ func main() {
 		mqttURL = "tcp://localhost:1883"
 	}
 	mqttPassword := os.Getenv("MQTT_PASSWORD")
-	if mqttPassword == "" {
+	// With mutual TLS (MQTT_CA_CERT/MQTT_CLIENT_CERT/MQTT_CLIENT_KEY), the
+	// client certificate IS the credential — the broker derives identity from
+	// the cert CN and no password exists. The password guard only applies to
+	// plaintext deployments.
+	mqttTLS := os.Getenv("MQTT_CA_CERT") != "" || os.Getenv("MQTT_CLIENT_CERT") != "" || os.Getenv("MQTT_CLIENT_KEY") != ""
+	if mqttPassword == "" && !mqttTLS {
 		if isProd {
-			slog.Error("MQTT_PASSWORD is required when ENV=production|staging")
+			slog.Error("MQTT_PASSWORD (or MQTT mTLS certs) is required when ENV=production|staging")
 			os.Exit(1)
 		}
 		mqttPassword = "cloud-secret-pass" // matches infra/mosquitto/passwd dev credentials

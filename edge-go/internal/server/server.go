@@ -207,11 +207,16 @@ func (a *App) Run() error {
 	// 6. MQTT — cloud connection. A failure here is logged, not fatal.
 	mqttPassword := a.cfg.MQTTPassword
 	if mqttPassword == "" {
-		if a.cfg.Env == "production" || a.cfg.Env == "staging" {
-			return errors.New("MQTT_PASSWORD is required when ENV=production|staging")
+		// With mutual TLS configured, the client certificate IS the credential
+		// (broker derives identity from the cert CN) — no password exists.
+		mqttTLS := os.Getenv("MQTT_CA_CERT") != "" || os.Getenv("MQTT_CLIENT_CERT") != "" || os.Getenv("MQTT_CLIENT_KEY") != ""
+		if !mqttTLS {
+			if a.cfg.Env == "production" || a.cfg.Env == "staging" {
+				return errors.New("MQTT_PASSWORD (or MQTT mTLS certs) is required when ENV=production|staging")
+			}
+			slog.Warn("MQTT_PASSWORD unset — using shared DEV credential. Never do this in production.")
+			mqttPassword = devMQTTPassword
 		}
-		slog.Warn("MQTT_PASSWORD unset — using shared DEV credential. Never do this in production.")
-		mqttPassword = devMQTTPassword
 	}
 	mqttClient, err := edgeMqtt.NewClient(a.mqttBrokerURL(), a.cfg.KioskID, mqttPassword, a.mqttTLSConfig(), pubKey, a.handleCloudMessage)
 	if err != nil {
