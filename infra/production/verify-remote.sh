@@ -13,13 +13,19 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 
-DOMAIN=$(grep '^CADDY_DOMAIN=' .env | cut -d= -f2)
-KIOSK_KEY=$(grep '^KIOSK_API_KEY=' .env | cut -d= -f2)
-WH_SECRET=$(grep '^RAZORPAY_WEBHOOK_SECRET=' .env | cut -d= -f2)
+# envval KEY: reads .env, strips inline comments and whitespace. (Compose
+# itself strips inline comments, but shell parsing must do it explicitly.)
+envval() {
+	grep "^$1=" .env | cut -d= -f2- | sed -e 's/[[:space:]]*#.*$//' -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//'
+}
+
+DOMAIN=$(envval CADDY_DOMAIN)
+KIOSK_KEY=$(envval KIOSK_API_KEY)
+WH_SECRET=$(envval RAZORPAY_WEBHOOK_SECRET)
 EDGE_PORT=8081
 
 # The cloud public key = last 32 bytes of the 64-byte Ed25519 private key.
-PUB_B64=$(grep '^SIGNING_PRIVATE_KEY=' .env | cut -d= -f2- | base64 -d | tail -c 32 | base64 -w0)
+PUB_B64=$(envval SIGNING_PRIVATE_KEY | base64 -d | tail -c 32 | base64 -w0)
 
 echo "── stack: https://${DOMAIN}"
 
@@ -35,14 +41,14 @@ fi
 docker run -d --name kiosk-edge-verify \
 	-v "$PWD/pki/certs:/certs:ro" \
 	-p ${EDGE_PORT}:8081 \
-	-e MQTT_URL=ssl://${DOMAIN}:8883 \
-	-e MQTT_CA_CERT=/certs/ca.crt \
-	-e MQTT_CLIENT_CERT=/certs/K001.crt \
-	-e MQTT_CLIENT_KEY=/certs/K001.key \
-	-e CLOUD_API_URL=https://${DOMAIN} \
-	-e KIOSK_API_KEY="${KIOSK_KEY}" \
-	-e CLOUD_PUBLIC_KEY="${PUB_B64}" \
-	-e KIOSK_ID=K001 -e ENV=dev \
+	-e "MQTT_URL=ssl://${DOMAIN}:8883" \
+	-e "MQTT_CA_CERT=/certs/ca.crt" \
+	-e "MQTT_CLIENT_CERT=/certs/K001.crt" \
+	-e "MQTT_CLIENT_KEY=/certs/K001.key" \
+	-e "CLOUD_API_URL=https://${DOMAIN}" \
+	-e "KIOSK_API_KEY=${KIOSK_KEY}" \
+	-e "CLOUD_PUBLIC_KEY=${PUB_B64}" \
+	-e "KIOSK_ID=K001" -e "ENV=dev" \
 	"$EDGE_IMAGE" --mode=simulator >/dev/null
 
 cleanup() { docker rm -f kiosk-edge-verify >/dev/null 2>&1 || true; }
