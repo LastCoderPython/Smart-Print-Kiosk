@@ -20,7 +20,11 @@ fi
 DOMAIN="$1"
 
 mkdir -p certs
-chmod 700 certs
+# 755, NOT 700: the mosquitto container process (uid 1888) must be able to
+# TRAVERSE this directory to reach the certs, even though the files inside
+# have their own permissions. A 700 dir owned by the deploy user reads as
+# "Permission denied" on every file for the broker.
+chmod 755 certs
 
 # ── CA (10 years) ───────────────────────────────────────────────────────────
 if [ ! -f certs/ca.crt ]; then
