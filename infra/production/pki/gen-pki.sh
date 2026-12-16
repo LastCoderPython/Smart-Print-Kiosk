@@ -70,6 +70,15 @@ for kiosk in "$@"; do
 done
 
 chmod 600 certs/*.key
+
+# Mosquitto inside the container runs as uid 1888 (user "mosquitto") and must
+# read the broker key. chown it (passwordless sudo on the VM); if that fails,
+# fall back to world-readable with a warning — the mount is container-scoped.
+if ! sudo chown 1888:1888 certs/server.key 2>/dev/null; then
+	chmod 644 certs/server.key
+	echo "WARN: could not chown server.key to uid 1888 — made it world-readable (container-isolated)."
+fi
+
 echo ""
 echo "Done. NEVER commit certs/ (gitignored). Distribute to kiosks:"
 echo "  K001: ca.crt + K001.crt + K001.key"
