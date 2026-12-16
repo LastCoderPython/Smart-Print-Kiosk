@@ -75,12 +75,17 @@ done
 
 chmod 600 certs/*.key
 
-# Mosquitto inside the container runs as uid 1888 (user "mosquitto") and must
-# read the broker key. chown it (passwordless sudo on the VM); if that fails,
-# fall back to world-readable with a warning — the mount is container-scoped.
-if ! sudo chown 1888:1888 certs/server.key 2>/dev/null; then
+# Mosquitto inside the container runs as the image's "mosquitto" user, whose
+# uid varies by image — resolve it from the image itself instead of guessing,
+# then hand the broker key to its real reader.
+MQTT_UID=$(docker run --rm eclipse-mosquitto:2 id -u mosquitto 2>/dev/null || echo "")
+if [ -n "$MQTT_UID" ] && sudo chown "$MQTT_UID":"$MQTT_UID" certs/server.key 2>/dev/null; then
+	echo "server.key owned by mosquitto uid $MQTT_UID"
+else
+	# Fallback: world-readable key (mount is container-scoped) — weaker but
+	# functional; the broker key must at minimum be loadable by the daemon.
 	chmod 644 certs/server.key
-	echo "WARN: could not chown server.key to uid 1888 — made it world-readable (container-isolated)."
+	echo "WARN: could not chown server.key to the mosquitto uid — made it world-readable (container-isolated)."
 fi
 
 echo ""
