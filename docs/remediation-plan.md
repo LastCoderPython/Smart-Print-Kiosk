@@ -124,20 +124,22 @@ This plan covers everything between the current state and a pilot-ready kiosk, i
 
 ---
 
-## Wave 3A — Cloud standing up ⏳ IN PROGRESS (Dec 09, 2026 — no hardware needed)
+## Wave 3A — Cloud standing up ✅ COMPLETE (Dec 16, 2026 — `REMOTE VERIFICATION PASSED`)
 
-**Goal:** the cloud runs on a real VPS (Oracle Always Free A1, ARM64) with TLS everywhere; the simulator edge on the dev machine verifies the full money path against it over the real internet.
+**Deployed on Oracle Always Free `VM.Standard.E2.1.Micro` (x86, 1 GB + 2 GB swap), `printkiosk.duckdns.org`, stack: Caddy (Let's Encrypt HTTPS) + Mosquitto (mTLS, identity = cert CN) + Postgres (tuned, mem-capped) + cloud (CI image from GHCR, `ENV=production`).**
 
 | # | Task | Status |
 |---|---|---|
-| 3A.1 | `git init` + first commit (user pushes to GitHub per D8) | ✅ commit `b80d8b6` (145 files, `.gitattributes` LF-normalized) — **push pending (user)** |
-| 3A.2 | CI: edge/cloud `-race` suites, `tsc` ×2, compose config validation, phone-ui <200 KB gate, multi-arch images → GHCR | ✅ `.github/workflows/ci.yml` authored — goes live on first push |
-| 3A.3 | Production stack: mTLS Mosquitto (identity = cert CN, per-kiosk certs), Caddy HTTPS, PKI generator, backups, hardening | ✅ `infra/production/` authored |
-| 3A.4 | mTLS in both MQTT clients (env-gated, prod guards) | ✅ edge + cloud |
-| 3A.5 | VPS purchase + DNS (user; DuckDNS is free) | ⏳ user |
-| 3A.6 | Deploy + remote verification (simulator edge → VPS cloud over TLS; webhooks over public HTTPS) | ⏳ blocked on 3A.5 |
+| 3A.1 | git repo + push (D8) | ✅ github.com/LastCoderPython/Smart-Print-Kiosk |
+| 3A.2 | CI: `-race` suites, tsc, compose validation, <200 KB gate, multi-arch images → GHCR | ✅ green |
+| 3A.3 | Production stack + PKI + backups + hardening | ✅ `infra/production/` deployed |
+| 3A.4 | mTLS in both MQTT clients | ✅ |
+| 3A.5 | VPS + DNS (DuckDNS, free) | ✅ 80.225.253.175 / printkiosk.duckdns.org |
+| 3A.6 | **Remote verification** (`bash infra/production/verify-remote.sh` on the VM) | ✅ PASSED Dec 16: job `J-20261216-K001-001`, 600 paise, 3 sheets — HTTPS intent, HMAC webhook, Ed25519 envelope (prod key), mTLS MQTT, ledger, print release all proven over the public internet |
 
-**Runbook:** `infra/production/README.md` (Oracle specifics: the double firewall, swap, capacity retry, security list).
+Deployment lessons (all fixed in-repo): compose **interpolation** strips `.env` inline comments but **`env_file:` passes values literally** (caused an HMAC mismatch + empty-secret guard trip — keep `.env` comment-free); the mosquitto daemon uid is image-specific (1883 here — `gen-pki.sh` now resolves it from the image); broker key needs the certs dir traversable (755) and the key owned by the daemon uid; golang images pin `GOTOOLCHAIN=local` (Dockerfiles must match `go.mod`); GHCR tags must be lowercase.
+
+**Remaining before live money:** Razorpay KYC (+ swap the fake adapter for the real one, W2-5). **Remaining before a physical kiosk:** Pi + LTE order → Wave 3 + T-BENCH (M403dn IPP gate).
 
 ## Wave 3 — Pi provisioning truth
 
