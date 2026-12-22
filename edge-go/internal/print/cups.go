@@ -2,11 +2,26 @@ package print
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"os"
 	"os/exec"
 	"strconv"
 	"strings"
 )
+
+// getJobAttributesTest is the ipptool request used to read the local CUPS
+// job's state and mechanical sheet count.
+const getJobAttributesTest = `{
+  OPERATION Get-Job-Attributes
+  GROUP operation-attributes-tag
+  ATTR charset attributes-charset utf-8
+  ATTR language attributes-natural-language en
+  ATTR uri job-uri $uri
+  ATTR name requesting-user-name root
+  ATTR keyword requested-attributes job-state,job-state-reasons,job-media-sheets-completed
+}
+`
 
 // CUPSPrinter implements Printer by wrapping the lp/lpstat CLI tools.
 // The Pi MUST be configured with IPP Everywhere (driverless).
@@ -14,11 +29,8 @@ import (
 // Money-safety: SubmitHeld parks the job with `job-hold-until=indefinite`;
 // Release resumes it (`lp -i <id> -H resume`).
 //
-// NOTE (T-BENCH): mechanical sheet counts (`job-media-sheets-completed`)
-// require IPP attribute access, validated on real hardware. Until then,
-// Progress reports sheets only when a job completes (ExpectedPages × Copies,
-// best-effort). The FakePrinter provides true per-sheet progress for the
-// simulator; the CUPS path is bench-gated.
+// Progress reads job-state and job-media-sheets-completed from the local
+// CUPS scheduler over IPP (the attributes T-BENCH validated on the M403dn).
 type CUPSPrinter struct {
 	printerName string
 }
@@ -64,25 +76,141 @@ func (c *CUPSPrinter) Release(ctx context.Context, handle JobHandle) error {
 	return nil
 }
 
-// Progress reports job status. Sheet counts are best-effort until T-BENCH
-// validates IPP attributes on real hardware.
+// Progress reports job status and sheets physically completed.
+//
+// Primary path: IPP Get-Job-Attributes on the local CUPS job URI. IPP's
+// job-state is unambiguous (completed vs canceled vs aborted) and
+// job-media-sheets-completed is the mechanical sheet truth.
+//
+// The old lpstat pair (completed, then not-completed) raced at the instant a
+// job finished: the job moved from active to finished between the two
+// commands, so neither list contained it and a successfully printed job was
+// reported as FAILED ("We're sorry…") — with paper already in the tray.
 func (c *CUPSPrinter) Progress(ctx context.Context, handle JobHandle) (PrintProgress, error) {
-	// Completed?
-	out, err := exec.CommandContext(ctx, "lpstat", "-W", "completed", "-o", c.printerName).Output()
-	if err == nil && strings.Contains(string(out), string(handle)) {
-		return PrintProgress{Status: StatusCompleted}, nil
+	if p, ok := c.progressIPP(ctx, handle); ok {
+		return p, nil
+	}
+	// Fallback for hosts without ipptool: fixed-order lpstat.
+	return c.progressLPStat(ctx, handle), nil
+}
+
+func (c *CUPSPrinter) progressIPP(ctx context.Context, handle JobHandle) (PrintProgress, bool) {
+	jobID := jobIDFromHandle(handle)
+	if jobID == "" {
+		return PrintProgress{}, false
+	}
+	f, err := os.CreateTemp("", "kiosk-jab-*.test")
+	if err != nil {
+		return PrintProgress{}, false
+	}
+	name := f.Name()
+	defer os.Remove(name)
+	if _, err := f.WriteString(getJobAttributesTest); err != nil {
+		f.Close()
+		return PrintProgress{}, false
+	}
+	f.Close()
+
+	uri := "ipp://localhost:631/jobs/" + jobID
+	out, err := exec.CommandContext(ctx, "ipptool", "-tv", uri, name).CombinedOutput()
+	text := string(out)
+	if errors.Is(err, exec.ErrNotFound) || strings.Contains(text, "executable file not found") {
+		return PrintProgress{}, false // ipptool not installed
+	}
+	if !strings.Contains(text, "status-code =") {
+		return PrintProgress{}, false // unexpected ipptool failure
+	}
+	return parseIPPJobAttrs(text)
+}
+
+// parseIPPJobAttrs maps the attributes printed by `ipptool -tv` to a
+// PrintProgress. The bool is false when the output is not interpretable.
+func parseIPPJobAttrs(text string) (PrintProgress, bool) {
+	if strings.Contains(text, "status-code = client-error-not-found") {
+		// CUPS purged its history or never accepted the job: after submit
+		// this is treated as failed (refund path), never falsely completed.
+		return PrintProgress{Status: StatusFailed, ErrorCode: "PRINT_STATUS_UNKNOWN"}, true
+	}
+	if !strings.Contains(text, "status-code = successful-ok") {
+		return PrintProgress{}, false
 	}
 
-	// Still queued/printing?
-	out, err = exec.CommandContext(ctx, "lpstat", "-W", "not-completed", "-o", c.printerName).Output()
-	if err == nil && strings.Contains(string(out), string(handle)) {
-		return PrintProgress{Status: StatusPrinting}, nil
+	sheets := 0
+	if v := ippAttrValue(text, "job-media-sheets-completed (integer) = "); v != "" {
+		if n, err := strconv.Atoi(v); err == nil && n >= 0 {
+			sheets = n
+		}
 	}
 
-	// Neither list knows it: CUPS purged a finished job (cupsd history) or
-	// it failed. Treat unknown-after-submitted as failed — safe for money
-	// (refund path), never falsely completed.
-	return PrintProgress{Status: StatusFailed, ErrorCode: "PRINT_STATUS_UNKNOWN"}, nil
+	switch ippAttrValue(text, "job-state (enum) = ") {
+	case "completed":
+		return PrintProgress{Status: StatusCompleted, SheetsCompleted: sheets}, true
+	case "canceled":
+		return PrintProgress{Status: StatusCancelled, SheetsCompleted: sheets}, true
+	case "aborted":
+		return PrintProgress{Status: StatusFailed, ErrorCode: "PRINT_ABORTED", SheetsCompleted: sheets}, true
+	case "pending", "pending-held", "pending-stopped", "processing", "processing-stopped":
+		return PrintProgress{Status: StatusPrinting, SheetsCompleted: sheets}, true
+	default:
+		return PrintProgress{}, false
+	}
+}
+
+// ippAttrValue returns the trimmed value after key on the first matching line.
+func ippAttrValue(text, key string) string {
+	for _, line := range strings.Split(text, "\n") {
+		line = strings.TrimSpace(line)
+		if strings.HasPrefix(line, key) {
+			return strings.TrimSpace(strings.TrimPrefix(line, key))
+		}
+	}
+	return ""
+}
+
+// progressLPStat is the fallback when ipptool is unavailable. Query
+// not-completed FIRST: a job only moves forward (active → finished), so
+// checking the active list before the finished list cannot miss a job that
+// completes between the two commands.
+func (c *CUPSPrinter) progressLPStat(ctx context.Context, handle JobHandle) PrintProgress {
+	out, err := exec.CommandContext(ctx, "lpstat", "-W", "not-completed", "-o", c.printerName).Output()
+	if err == nil && lpstatHasJob(string(out), handle) {
+		return PrintProgress{Status: StatusPrinting}
+	}
+	out, err = exec.CommandContext(ctx, "lpstat", "-W", "completed", "-o", c.printerName).Output()
+	if err == nil && lpstatHasJob(string(out), handle) {
+		return PrintProgress{Status: StatusCompleted}
+	}
+	return PrintProgress{Status: StatusFailed, ErrorCode: "PRINT_STATUS_UNKNOWN"}
+}
+
+// lpstatHasJob matches the exact job id in the first column ("demo-1" must
+// not match "demo-10").
+func lpstatHasJob(out string, handle JobHandle) bool {
+	for _, line := range strings.Split(out, "\n") {
+		fields := strings.Fields(line)
+		if len(fields) > 0 && fields[0] == string(handle) {
+			return true
+		}
+	}
+	return false
+}
+
+// jobIDFromHandle extracts the CUPS numeric job id from a request id like
+// "demo-1" (printer-name-N) or a bare number.
+func jobIDFromHandle(handle JobHandle) string {
+	s := string(handle)
+	if i := strings.LastIndex(s, "-"); i >= 0 {
+		s = s[i+1:]
+	}
+	if s == "" {
+		return ""
+	}
+	for _, r := range s {
+		if r < '0' || r > '9' {
+			return ""
+		}
+	}
+	return s
 }
 
 // Cancel removes a held or printing job.

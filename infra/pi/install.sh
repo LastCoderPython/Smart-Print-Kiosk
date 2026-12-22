@@ -15,6 +15,7 @@ sudo apt-get install -y \
     dnsmasq \
     iptables \
     cups \
+    cups-ipp-utils \
     printer-driver-all \
     libreoffice-core \
     libreoffice-writer \

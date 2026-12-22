@@ -10,7 +10,7 @@ FROM kiosk-edge:dev
 # chain — REQUIRED for everywhere queues to accept application/pdf; Debian
 # installs this automatically, Alpine splits it out) + poppler (pdfinfo
 # already in base)
-RUN apk add --no-cache cups cups-client cups-filters
+RUN apk add --no-cache cups cups-client cups-filters ipptool
 
 COPY entrypoint.sh /demo-entrypoint.sh
 RUN chmod +x /demo-entrypoint.sh
