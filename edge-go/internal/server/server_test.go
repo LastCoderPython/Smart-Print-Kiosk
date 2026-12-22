@@ -269,6 +269,35 @@ func TestFullJobLifecycle_HappyPath(t *testing.T) {
 	}
 }
 
+// Regression: a finished job must leave the kiosk view after the display
+// window, otherwise /api/state reports it in active_jobs forever and the
+// kiosk screen stays stuck on "Printing Complete" instead of returning idle.
+func TestCompletedJobClearsFromKioskView(t *testing.T) {
+	printer := simulator.NewFakePrinter(5 * time.Millisecond)
+	a, _ := newTestApp(t, printer, 30*time.Second)
+	a.terminalDisplayTTL = 50 * time.Millisecond
+	ts := httptest.NewServer(a.routes())
+	defer ts.Close()
+
+	jobID := uploadPDF(t, ts)
+	waitFor(t, 5*time.Second, "AWAITING_PAYMENT", func() bool {
+		s, _ := jobState(t, ts, jobID)
+		return s == contracts.JobAwaitingPayment
+	})
+	if err := a.handleCloudMessage(context.Background(), signedEnvelope(t, 1, "payment.confirmed", jobID, 600)); err != nil {
+		t.Fatalf("payment rejected: %v", err)
+	}
+	waitFor(t, 5*time.Second, "COMPLETED", func() bool {
+		s, _ := jobState(t, ts, jobID)
+		return s == contracts.JobCompleted
+	})
+	waitFor(t, 5*time.Second, "kiosk view cleared after completion", func() bool {
+		v := getState(t, ts)
+		_, stillVisible := v.ActiveJobs[jobID]
+		return !stillVisible && len(v.ActiveJobs) == 0
+	})
+}
+
 // simulatorPrintHeld lets the test reference print.StatusHeld without an
 // import cycle in this file's helper section.
 const simulatorPrintHeld = "HELD"

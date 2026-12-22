@@ -371,7 +371,26 @@ func (a *App) transition(jobID string, ev ledger.LedgerEvent) (contracts.JobStat
 	}
 	a.mu.Unlock()
 
+	if newState.IsTerminal() {
+		a.scheduleJobClear(jobID, newState)
+	}
+
 	return newState, nil
+}
+
+// scheduleJobClear removes a finished job from the in-memory kiosk view after
+// the display window, so the screen returns to "Ready to Print" on its own.
+// The ledger keeps the full audit trail; EXPIRED is not terminal and is never
+// cleared here (a late payment must still reach LATE_CREDIT, P6).
+func (a *App) scheduleJobClear(jobID string, terminalState contracts.JobState) {
+	time.AfterFunc(a.terminalDisplayTTL, func() {
+		a.mu.Lock()
+		defer a.mu.Unlock()
+		if j := a.jobs[jobID]; j != nil && j.state == terminalState {
+			delete(a.jobs, jobID)
+			slog.Info("Finished job cleared from kiosk view", "job_id", jobID, "state", terminalState)
+		}
+	})
 }
 
 // cancelHeld removes a parked/printing job from the printer (best-effort).

@@ -50,10 +50,11 @@ type Options struct {
 	PageCounter       pipeline.PageCounter
 	PaymentClient     PaymentClient
 	Network           network.NetworkManager
-	PricePerPagePaise int64
-	PaymentTTL        time.Duration
-	PrintPollInterval time.Duration
-	Pipeline          *pipeline.Pipeline
+	PricePerPagePaise  int64
+	PaymentTTL         time.Duration
+	PrintPollInterval  time.Duration
+	TerminalDisplayTTL time.Duration
+	Pipeline           *pipeline.Pipeline
 }
 
 type App struct {
@@ -68,9 +69,10 @@ type App struct {
 	pipeline          *pipeline.Pipeline
 	tmpRoot           string
 	dbPathOverride    string
-	pricePerPage      int64
-	paymentTTL        time.Duration
-	printPollInterval time.Duration
+	pricePerPage       int64
+	paymentTTL         time.Duration
+	printPollInterval  time.Duration
+	terminalDisplayTTL time.Duration
 
 	// ledgerTampered latches at boot when the hash chain fails verification
 	// with a tamper signature. FULL LOCKDOWN (W1-1): payments AND uploads
@@ -96,9 +98,10 @@ func New(cfg *config.Config, mode string, opts Options) *App {
 		sm:                &statemachine.JobStateMachine{},
 		jobs:              make(map[string]*job),
 		lastSeq:           make(map[string]int64),
-		printPollInterval: opts.PrintPollInterval,
-		paymentTTL:        opts.PaymentTTL,
-		pricePerPage:      opts.PricePerPagePaise,
+		printPollInterval:  opts.PrintPollInterval,
+		paymentTTL:         opts.PaymentTTL,
+		pricePerPage:       opts.PricePerPagePaise,
+		terminalDisplayTTL: opts.TerminalDisplayTTL,
 	}
 	if a.pricePerPage <= 0 {
 		a.pricePerPage = 200 // ₹2/page default (D13)
@@ -108,6 +111,11 @@ func New(cfg *config.Config, mode string, opts Options) *App {
 	}
 	if a.printPollInterval <= 0 {
 		a.printPollInterval = 200 * time.Millisecond
+	}
+	if a.terminalDisplayTTL <= 0 {
+		// How long a finished job stays on the kiosk screen ("Printing
+		// Complete", "We're sorry", …) before the screen returns to idle.
+		a.terminalDisplayTTL = 10 * time.Second
 	}
 	a.tmpRoot = opts.TmpfsRoot
 	if a.tmpRoot == "" {
