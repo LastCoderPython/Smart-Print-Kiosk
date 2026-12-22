@@ -202,6 +202,24 @@ body {
   margin-top: 0.5rem;
 }
 
+/* Scan-to-upload card on the idle screen */
+.connect-card {
+  margin-top: 1.6rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.connect-qr {
+  margin: 0;
+}
+
+.connect-url {
+  font-family: ui-monospace, 'Cascadia Code', Consolas, monospace;
+  font-size: 1.05rem;
+  letter-spacing: 0.02em;
+}
+
 .pulse-circle {
   width: 170px;
   height: 170px;

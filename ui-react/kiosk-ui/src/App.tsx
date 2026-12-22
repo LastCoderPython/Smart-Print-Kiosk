@@ -25,8 +25,16 @@ interface KioskState {
 const rupees = (paise?: number) =>
   paise == null ? '' : `₹${(paise / 100).toFixed(2)}`;
 
-const stateLabels: Record<string, string> = {
-  CREATED: 'Receiving document…',
+// Static builds (e.g. on the Pi) have no dev helper: fall back to the address
+// the kiosk screen itself was opened with, assuming the phone UI runs on 5174.
+const fallbackPhoneUrl = () => {
+  const host = window.location.hostname;
+  return host && host !== 'localhost' && host !== '127.0.0.1'
+    ? `http://${host}:5174`
+    : '';
+};
+
+const stateLabels: Record<string, string> = {  CREATED: 'Receiving document…',
   UPLOADED: 'Processing document…',
   PRICED: 'Preparing payment…',
   AWAITING_PAYMENT: 'Scan to Pay',
@@ -67,6 +75,7 @@ function Countdown({ expiresAt }: { expiresAt: string }) {
 
 function App() {
   const [state, setState] = useState<KioskState | null>(null);
+  const [phoneUrl, setPhoneUrl] = useState('');
 
   useEffect(() => {
     const interval = setInterval(async () => {
@@ -80,6 +89,34 @@ function App() {
       }
     }, 1000);
     return () => clearInterval(interval);
+  }, []);
+
+  // Refresh the connect URL every 5s: DHCP can hand the laptop a new LAN
+  // address, and the QR must follow it without restarting anything.
+  useEffect(() => {
+    let cancelled = false;
+    const load = async () => {
+      try {
+        const res = await fetch('/__connect', { cache: 'no-store' });
+        if (res.ok) {
+          const data = (await res.json()) as { url?: string | null };
+          if (!cancelled && data.url) {
+            setPhoneUrl(data.url);
+            return;
+          }
+        }
+      } catch {
+        // static build / helper unavailable — use the fallback below
+      }
+      const fallback = fallbackPhoneUrl();
+      if (!cancelled && fallback) setPhoneUrl(fallback);
+    };
+    void load();
+    const interval = setInterval(() => void load(), 5000);
+    return () => {
+      cancelled = true;
+      clearInterval(interval);
+    };
   }, []);
 
   const jobs = state?.active_jobs ? Object.entries(state.active_jobs) : [];
@@ -116,8 +153,8 @@ function App() {
             <div className="step">
               <div className="step-num">2</div>
               <div className="step-text">
-                <h3>Select Document</h3>
-                <p>A popup will automatically appear. Upload your file.</p>
+                <h3>Scan & Upload</h3>
+                <p>Scan the QR code on this screen with your phone, then pick your file.</p>
               </div>
             </div>
             <div className="step">
@@ -133,9 +170,18 @@ function App() {
         <div className="dynamic-panel glass-panel">
           {!job && (
             <div className="idle-state">
-              <div className="pulse-circle"></div>
               <h2>Ready to Print</h2>
-              <p>Connect your phone to begin.</p>
+              <p>Scan with your phone camera to upload a document.</p>
+              {phoneUrl ? (
+                <div className="connect-card">
+                  <div className="qr-frame connect-qr">
+                    <QRCanvas payload={phoneUrl} />
+                  </div>
+                  <p className="connect-url">{phoneUrl}</p>
+                </div>
+              ) : (
+                <div className="pulse-circle" style={{ marginTop: '2rem' }}></div>
+              )}
             </div>
           )}
 
