@@ -546,6 +546,8 @@ func (a *App) handleCloudMessage(ctx context.Context, env *contracts.Envelope) e
 		a.ledgerMu.Unlock()
 		accepted()
 		j.state = newState
+		j.hidden = false
+		a.scheduleJobClear(jobID, newState)
 		slog.Warn("Late payment stored as credit (never prints)", "job_id", jobID, "amount_paise", amount)
 		return nil
 
@@ -572,6 +574,8 @@ func (a *App) handleCloudMessage(ctx context.Context, env *contracts.Envelope) e
 		a.ledgerMu.Unlock()
 		accepted()
 		j.state = newState
+		j.hidden = false
+		a.scheduleJobClear(jobID, newState)
 		slog.Info("Job refunded", "job_id", jobID)
 		go a.refundCleanup(jobID)
 		return nil
@@ -614,6 +618,9 @@ func (a *App) handleGetState(w http.ResponseWriter, r *http.Request) {
 	}
 	view := make(map[string]jobView, len(a.jobs))
 	for id, j := range a.jobs {
+		if j.hidden {
+			continue // finished/expired — screen returned to idle
+		}
 		v := jobView{State: j.state, AmountPaise: j.amountPaise, Pages: j.pages, SheetsDone: j.sheetsDone}
 		if j.state == contracts.JobAwaitingPayment {
 			v.QRPayload = j.qrPayload

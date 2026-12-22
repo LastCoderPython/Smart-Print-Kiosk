@@ -27,6 +27,7 @@ type job struct {
 	intentID    string
 	expiresAt   time.Time
 	printHandle print.JobHandle
+	hidden      bool // cleared from the kiosk view after its display window
 }
 
 // CreateJob is the JobCreator callback invoked by the upload handler once a
@@ -362,6 +363,7 @@ func (a *App) transition(jobID string, ev ledger.LedgerEvent) (contracts.JobStat
 	a.mu.Lock()
 	if j := a.jobs[jobID]; j != nil {
 		j.state = newState
+		j.hidden = false // a revived job (e.g. late credit) is shown again
 		if ev.AmountPaise != 0 {
 			j.amountPaise = int64(ev.AmountPaise)
 		}
@@ -371,24 +373,32 @@ func (a *App) transition(jobID string, ev ledger.LedgerEvent) (contracts.JobStat
 	}
 	a.mu.Unlock()
 
-	if newState.IsTerminal() {
+	if stateAutoClears(newState) {
 		a.scheduleJobClear(jobID, newState)
 	}
 
 	return newState, nil
 }
 
-// scheduleJobClear removes a finished job from the in-memory kiosk view after
+// stateAutoClears reports whether the kiosk screen should return to idle
+// after a short display window once a job reaches this state. EXPIRED is
+// included even though it is not terminal: the job stays in memory so a late
+// payment can still reach LATE_CREDIT (P6), but it stops occupying the screen.
+func stateAutoClears(s contracts.JobState) bool {
+	return s.IsTerminal() || s == contracts.JobExpired
+}
+
+// scheduleJobClear hides a finished/expired job from the kiosk view after
 // the display window, so the screen returns to "Ready to Print" on its own.
-// The ledger keeps the full audit trail; EXPIRED is not terminal and is never
-// cleared here (a late payment must still reach LATE_CREDIT, P6).
-func (a *App) scheduleJobClear(jobID string, terminalState contracts.JobState) {
+// The job is hidden (not deleted): EXPIRED must still accept a late payment,
+// and the ledger keeps the full audit trail.
+func (a *App) scheduleJobClear(jobID string, shownState contracts.JobState) {
 	time.AfterFunc(a.terminalDisplayTTL, func() {
 		a.mu.Lock()
 		defer a.mu.Unlock()
-		if j := a.jobs[jobID]; j != nil && j.state == terminalState {
-			delete(a.jobs, jobID)
-			slog.Info("Finished job cleared from kiosk view", "job_id", jobID, "state", terminalState)
+		if j := a.jobs[jobID]; j != nil && j.state == shownState {
+			j.hidden = true
+			slog.Info("Finished job cleared from kiosk view", "job_id", jobID, "state", shownState)
 		}
 	})
 }

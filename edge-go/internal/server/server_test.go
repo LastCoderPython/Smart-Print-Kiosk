@@ -298,6 +298,45 @@ func TestCompletedJobClearsFromKioskView(t *testing.T) {
 	})
 }
 
+// Regression: a lapsed payment window must return the kiosk to the idle QR
+// screen, yet the hidden EXPIRED job must still accept a late payment into
+// LATE_CREDIT (P6). Previously EXPIRED stayed in active_jobs forever and the
+// screen was stuck on "Session expired".
+func TestExpiredJobClearsFromKioskViewButStillAcceptsLatePayment(t *testing.T) {
+	printer := simulator.NewFakePrinter(5 * time.Millisecond)
+	a, _ := newTestApp(t, printer, 60*time.Millisecond) // short payment TTL
+	a.terminalDisplayTTL = 150 * time.Millisecond
+	ts := httptest.NewServer(a.routes())
+	defer ts.Close()
+
+	jobID := uploadPDF(t, ts)
+	waitFor(t, 5*time.Second, "AWAITING_PAYMENT", func() bool {
+		s, _ := jobState(t, ts, jobID)
+		return s == contracts.JobAwaitingPayment
+	})
+	waitFor(t, 5*time.Second, "EXPIRED", func() bool {
+		s, _ := jobState(t, ts, jobID)
+		return s == contracts.JobExpired
+	})
+	waitFor(t, 5*time.Second, "EXPIRED cleared from kiosk view", func() bool {
+		_, ok := getState(t, ts).ActiveJobs[jobID]
+		return !ok
+	})
+
+	// Late payment arrives after the screen already returned to idle.
+	if err := a.handleCloudMessage(context.Background(), signedEnvelope(t, 1, "payment.late", jobID, 600)); err != nil {
+		t.Fatalf("late payment rejected after expired job cleared: %v", err)
+	}
+	waitFor(t, 2*time.Second, "LATE_CREDIT", func() bool {
+		s, _ := jobState(t, ts, jobID)
+		return s == contracts.JobLateCredit
+	})
+	waitFor(t, 2*time.Second, "LATE_CREDIT cleared from kiosk view", func() bool {
+		_, ok := getState(t, ts).ActiveJobs[jobID]
+		return !ok
+	})
+}
+
 // simulatorPrintHeld lets the test reference print.StatusHeld without an
 // import cycle in this file's helper section.
 const simulatorPrintHeld = "HELD"
