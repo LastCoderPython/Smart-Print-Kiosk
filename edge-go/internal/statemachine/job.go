@@ -60,6 +60,8 @@ func (sm *JobStateMachine) Transition(currentState contracts.JobState, event led
 			return contracts.StateCancelled, nil
 		case contracts.EvtJobExpired: // boot recovery / intent request failure timeout
 			return contracts.JobExpired, nil
+		case contracts.EvtJobFailed: // printer submission can fail after pricing
+			return contracts.StateFailed, nil
 		}
 
 	case contracts.JobAwaitingPayment:

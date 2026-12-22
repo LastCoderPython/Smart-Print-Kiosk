@@ -274,17 +274,21 @@ func (a *App) expireJob(jobID, reason string) {
 	slog.Info("Job expired", "job_id", jobID, "reason", reason)
 }
 
-// failJob moves a job to FAILED with a stable error code.
+// failJob moves a job to FAILED with a stable error code. The cause is
+// logged FIRST — a rejected transition must never hide the original error
+// (found the hard way: a printer failure at PRICED was invisible because
+// the machine rejected JOB_FAILED and failJob returned early).
 func (a *App) failJob(jobID, code string, cause error) {
+	slog.Error("Job failed", "job_id", jobID, "error_code", code, "cause", cause)
 	if _, err := a.transition(jobID, ledger.LedgerEvent{
 		Type:  contracts.EvtJobFailed,
 		JobID: jobID,
 		Body:  map[string]interface{}{"error_code": code, "detail": cause.Error()},
 	}); err != nil {
+		slog.Error("FAILED transition rejected — job left in prior state", "job_id", jobID, "from_state", a.jobOf(jobID).state, "error", err)
 		return
 	}
 	a.wipeSession(jobID)
-	slog.Error("Job failed", "job_id", jobID, "error_code", code, "cause", cause)
 }
 
 // cancelJob handles POST /api/jobs/<id>/cancel (W2-8).
