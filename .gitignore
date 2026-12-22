@@ -51,3 +51,6 @@ kiosk-tmp/
 *.swp
 *.swo
 .DS_Store
+
+# Local demo kit (certs + secrets copied from the VPS - never commit)
+.demo-certs/

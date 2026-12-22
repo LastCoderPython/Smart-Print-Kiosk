@@ -1,5 +1,7 @@
 @import url('https://fonts.googleapis.com/css2?family=Outfit:wght@300;500;700&display=swap');
 
+/* Kiosk screen: fixed 1920x1080 fullscreen display — no scrolling, big type,
+ * QR on a white card with a proper quiet zone. */
 :root {
   --primary: #6366f1;
   --secondary: #ec4899;
@@ -16,12 +18,23 @@
   padding: 0;
 }
 
+html {
+  font-size: 20px; /* 1080p base scale */
+}
+
 body {
   margin: 0;
-  font-family: 'Outfit', sans-serif;
+  font-family: 'Outfit', 'Segoe UI', system-ui, sans-serif;
   background-color: var(--bg-dark);
   color: var(--text-main);
   overflow: hidden; /* It's a kiosk screen, no scrolling */
+  width: 100vw;
+  height: 100vh;
+}
+
+#root {
+  width: 100%;
+  height: 100%;
 }
 
 .kiosk-container {
@@ -66,17 +79,18 @@ body {
 
 /* Layout */
 .kiosk-header {
-  padding: 2rem 4rem;
+  padding: 1.5rem 4rem;
   display: flex;
   justify-content: space-between;
   align-items: center;
   border-bottom: 1px solid var(--glass-border);
   background: rgba(15, 23, 42, 0.5);
   backdrop-filter: blur(10px);
+  flex-shrink: 0;
 }
 
 .logo {
-  font-size: 2rem;
+  font-size: 2.2rem;
   font-weight: 700;
   background: linear-gradient(135deg, #a8a5ff, #ff8ebf);
   -webkit-background-clip: text;
@@ -87,20 +101,31 @@ body {
 .kiosk-id {
   font-weight: 500;
   color: var(--text-muted);
-  font-size: 1.2rem;
-  padding: 0.5rem 1rem;
+  font-size: 1.3rem;
+  padding: 0.5rem 1.2rem;
   background: var(--glass-bg);
   border-radius: 20px;
   border: 1px solid var(--glass-border);
 }
 
+.tamper-banner {
+  background: linear-gradient(90deg, #b91c1c, #dc2626);
+  color: #fff;
+  font-size: 1.3rem;
+  font-weight: 600;
+  text-align: center;
+  padding: 0.8rem 2rem;
+  flex-shrink: 0;
+}
+
 .kiosk-main {
   flex: 1;
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: 0.9fr 1.1fr;
   gap: 3rem;
-  padding: 4rem;
-  align-items: center;
+  padding: 3rem 4rem;
+  align-items: stretch;
+  min-height: 0;
 }
 
 .glass-panel {
@@ -108,15 +133,14 @@ body {
   border: 1px solid var(--glass-border);
   border-radius: 24px;
   padding: 3rem;
-  height: 100%;
   backdrop-filter: blur(20px);
   box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
 }
 
-/* Left Panel */
+/* Left Panel — instructions */
 .instruction-panel h2 {
-  font-size: 2.5rem;
-  margin-bottom: 3rem;
+  font-size: 2.6rem;
+  margin-bottom: 2.5rem;
 }
 
 .step-list {
@@ -132,27 +156,27 @@ body {
 }
 
 .step-num {
-  width: 48px;
-  height: 48px;
+  width: 60px;
+  height: 60px;
   border-radius: 50%;
   background: linear-gradient(135deg, var(--primary), var(--secondary));
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 1.5rem;
+  font-size: 1.8rem;
   font-weight: 700;
   flex-shrink: 0;
   box-shadow: 0 0 20px rgba(99, 102, 241, 0.5);
 }
 
 .step-text h3 {
-  font-size: 1.5rem;
-  margin-bottom: 0.5rem;
+  font-size: 1.6rem;
+  margin-bottom: 0.4rem;
 }
 
 .step-text p {
   color: var(--text-muted);
-  font-size: 1.2rem;
+  font-size: 1.25rem;
   line-height: 1.4;
 }
 
@@ -167,13 +191,24 @@ body {
   overflow: hidden;
 }
 
+.idle-state h2 {
+  font-size: 2.8rem;
+  margin-top: 1rem;
+}
+
+.idle-state p {
+  font-size: 1.4rem;
+  color: var(--text-muted);
+  margin-top: 0.5rem;
+}
+
 .pulse-circle {
-  width: 150px;
-  height: 150px;
+  width: 170px;
+  height: 170px;
   border-radius: 50%;
   background: rgba(99, 102, 241, 0.2);
   border: 2px solid var(--primary);
-  margin: 0 auto 2rem;
+  margin: 0 auto;
   animation: pulse 2s infinite cubic-bezier(0.4, 0, 0.6, 1);
 }
 
@@ -191,49 +226,114 @@ body {
   100% { opacity: 1; transform: translateY(0); }
 }
 
-.qr-placeholder {
-  width: 250px;
-  height: 250px;
-  background: white;
-  border-radius: 16px;
-  margin: 2rem auto;
-  padding: 1rem;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  box-shadow: 0 10px 30px rgba(0,0,0,0.3);
-}
-
-.qr-grid {
-  width: 100%;
-  height: 100%;
-  background-image: 
-    linear-gradient(45deg, #000 25%, transparent 25%), 
-    linear-gradient(-45deg, #000 25%, transparent 25%), 
-    linear-gradient(45deg, transparent 75%, #000 75%), 
-    linear-gradient(-45deg, transparent 75%, #000 75%);
-  background-size: 20px 20px;
-  background-position: 0 0, 0 10px, 10px -10px, -10px 0px;
-  opacity: 0.8;
+/* Payment state — the money moment */
+.payment-state h2 {
+  font-size: 2.4rem;
+  font-weight: 500;
 }
 
 .price {
-  font-size: 3rem;
+  font-size: 5rem;
+  line-height: 1.1;
   font-weight: 700;
   color: #4ade80;
-  margin-bottom: 0.5rem;
+  margin: 0.5rem 0;
+}
+
+.note {
+  font-size: 1.25rem;
+  color: var(--text-muted);
+}
+
+.qr-frame {
+  background: #ffffff;
+  padding: 1.4rem;
+  border-radius: 20px;
+  margin: 1.5rem 0 0.8rem;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.45);
+}
+
+.qr-canvas {
+  display: block;
+}
+
+.countdown {
+  font-size: 1.4rem;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  color: var(--text-main);
+  font-variant-numeric: tabular-nums;
+  margin-top: 0.6rem;
+}
+
+.instructions {
+  font-size: 1.3rem;
+  color: var(--text-muted);
+  margin-top: 0.4rem;
+}
+
+/* Processing / printing states */
+.processing-state h2 {
+  font-size: 2.2rem;
+  font-weight: 500;
+}
+
+.spinner {
+  width: 90px;
+  height: 90px;
+  border: 6px solid rgba(255, 255, 255, 0.12);
+  border-top-color: var(--primary);
+  border-radius: 50%;
+  margin-bottom: 2rem;
+  animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+
+.printing-state h2 {
+  font-size: 2.6rem;
+}
+
+.printing-state p {
+  font-size: 1.6rem;
+  color: var(--text-muted);
+  margin-top: 0.5rem;
+}
+
+.printer-anim {
+  font-size: 8rem;
+  margin-bottom: 1.5rem;
+  animation: bounce 1s infinite alternate;
+}
+
+@keyframes bounce {
+  0% { transform: translateY(0); }
+  100% { transform: translateY(-20px); }
+}
+
+/* Success / error */
+.success-state h2 {
+  font-size: 2.6rem;
+}
+
+.success-state p {
+  font-size: 1.5rem;
+  color: var(--text-muted);
+  margin-top: 0.5rem;
 }
 
 .check-circle {
-  width: 120px;
-  height: 120px;
+  width: 150px;
+  height: 150px;
   background: #22c55e;
   border-radius: 50%;
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 4rem;
-  margin: 0 auto 2rem;
+  font-size: 5rem;
+  margin: 0 auto 1.5rem;
   box-shadow: 0 0 40px rgba(34, 197, 94, 0.4);
 }
 
@@ -246,22 +346,27 @@ body {
   100% { opacity: 1; transform: scale(1); }
 }
 
-.printer-anim {
-  font-size: 6rem;
-  margin-bottom: 2rem;
-  animation: bounce 1s infinite alternate;
+.error-state h2 {
+  font-size: 2.4rem;
 }
 
-@keyframes bounce {
-  0% { transform: translateY(0); }
-  100% { transform: translateY(-20px); }
+.error-state p {
+  font-size: 1.4rem;
+  color: var(--text-muted);
+  margin-top: 0.5rem;
+}
+
+.error-state .note {
+  margin-top: 1rem;
 }
 
 .kiosk-footer {
   text-align: center;
-  padding: 1.5rem;
+  padding: 1.2rem;
   color: var(--text-muted);
+  font-size: 1.1rem;
   border-top: 1px solid var(--glass-border);
   background: rgba(15, 23, 42, 0.5);
   backdrop-filter: blur(10px);
+  flex-shrink: 0;
 }

@@ -154,7 +154,7 @@ func (a *App) Run() error {
 
 	// 3. Collaborators (defaults per mode; injected via Options in tests)
 	if a.net == nil {
-		if a.mode == "simulator" {
+		if a.mode == "simulator" || a.mode == "demo" {
 			a.net = simulator.NewFakeNetwork()
 			slog.Info("Network manager: simulator (FakeNetwork, lenient IP resolution)")
 		} else {
@@ -166,7 +166,12 @@ func (a *App) Run() error {
 		if a.mode == "simulator" {
 			a.printer = simulator.NewFakePrinter(50 * time.Millisecond)
 		} else {
+			// "demo" and "production": the real CUPS print path (held jobs,
+			// release, lpstat progress) — validated by T-BENCH.
 			a.printer = print.NewCUPSPrinter(a.cfg.PrinterName)
+			if a.mode == "demo" {
+				slog.Info("DEMO MODE: real printer via CUPS, simulated Wi-Fi AP")
+			}
 		}
 	}
 	if a.pageCounter == nil {

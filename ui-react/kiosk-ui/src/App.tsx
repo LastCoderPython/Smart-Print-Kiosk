@@ -45,7 +45,7 @@ function QRCanvas({ payload }: { payload: string }) {
   const ref = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     if (ref.current && payload) {
-      QRCode.toCanvas(ref.current, payload, { width: 220, margin: 1 }, () => {});
+      QRCode.toCanvas(ref.current, payload, { width: 300, margin: 1 }, () => {});
     }
   }, [payload]);
   return <canvas ref={ref} className="qr-canvas" />;
